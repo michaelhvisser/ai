@@ -1,0 +1,4 @@
+interface:
+  display_name: "Recover Terminal Chats"
+  short_description: "Pick and reopen recent Codex, Claude Code, and Antigravity chats in Ghostty"
+  default_prompt: "Use $recover-terminal-chats to open the Ghostty recovery picker for recent unclosed chats."

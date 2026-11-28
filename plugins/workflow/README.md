@@ -36,13 +36,15 @@ Add the marketplace, then install the plugin:
 | `/workflow:create-worktree <number>` | Create (or reuse) a git worktree for a GitHub issue or PR |
 | `/workflow:remove-worktree` | Interactively select and remove a git worktree |
 | `/workflow:prune-worktree` | Batch cleanup of all completed issue and PR-review worktrees |
+| `/workflow:wrap-up` | Audit a chat for unresolved issues, local/git cleanup, and live remote state before closing, then emit a deterministic `WRAP_UP_STATUS: CLOSED` stamp once complete |
+| `/workflow:recover-terminal-chats` | Open a terminal picker for recent unclosed Codex, Claude Code, and Antigravity (`agy`) sessions after a crash and reopen selected chats in Ghostty tabs |
 
 `commit`, `create-pr`, `worktree`, `pr-details`, `issue-details`, `split-issue`, `visual-review`,
-and `resolve-conflicts` are also reachable in Codex as `$workflow:commit`,
-`$workflow:create-pr`, `$workflow:worktree <action>`, `$workflow:pr-details`,
-`$workflow:issue-details`, `$workflow:split-issue`, `$workflow:visual-review`, and
-`$workflow:resolve-conflicts`. Codex requires the qualified plugin name; bare
-skill names are not resolver aliases.
+`resolve-conflicts`, `wrap-up`, and `recover-terminal-chats` are also reachable in Codex as
+`$workflow:commit`, `$workflow:create-pr`, `$workflow:worktree <action>`, `$workflow:pr-details`,
+`$workflow:issue-details`, `$workflow:split-issue`, `$workflow:visual-review`,
+`$workflow:resolve-conflicts`, `$workflow:wrap-up`, and `$workflow:recover-terminal-chats`.
+Codex requires the qualified plugin name; bare skill names are not resolver aliases.
 
 ## The Flow
 
