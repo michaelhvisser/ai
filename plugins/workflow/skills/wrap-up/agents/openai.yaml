@@ -1,0 +1,4 @@
+interface:
+  display_name: "Wrap Up"
+  short_description: "Audit open issues, cleanup, and emit a deterministic closing stamp"
+  default_prompt: "Use $wrap-up to audit this chat for unresolved issues, cleanup, and readiness to close."
