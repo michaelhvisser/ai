@@ -38,12 +38,15 @@ Add the marketplace, then install the plugin:
 | `/workflow:prune-worktree` | Batch cleanup of all completed issue and PR-review worktrees |
 | `/workflow:wrap-up` | Audit a chat for unresolved issues, local/git cleanup, and live remote state before closing, then emit a deterministic `WRAP_UP_STATUS: CLOSED` stamp once complete |
 | `/workflow:recover-terminal-chats` | Open a terminal picker for recent unclosed Codex, Claude Code, and Antigravity (`agy`) sessions after a crash and reopen selected chats in Ghostty tabs |
+| `/workflow:provision-sprites` | Provision and bootstrap a 16-vCPU / 16-GiB Fly Sprites 2.0 pool with pinned toolchains, PostgreSQL 17, authenticated `gh` access, and warm checkpoints |
+| `/workflow:use-sprites` | Run tests, linters, builds, database suites, or multi-Sprite CI fan-out on Fly Sprites 2.0 with zero local CPU/RAM load |
 
 `commit`, `create-pr`, `worktree`, `pr-details`, `issue-details`, `split-issue`, `visual-review`,
-`resolve-conflicts`, `wrap-up`, and `recover-terminal-chats` are also reachable in Codex as
+`resolve-conflicts`, `wrap-up`, `recover-terminal-chats`, `provision-sprites`, and `use-sprites` are also reachable in Codex as
 `$workflow:commit`, `$workflow:create-pr`, `$workflow:worktree <action>`, `$workflow:pr-details`,
 `$workflow:issue-details`, `$workflow:split-issue`, `$workflow:visual-review`,
-`$workflow:resolve-conflicts`, `$workflow:wrap-up`, and `$workflow:recover-terminal-chats`.
+`$workflow:resolve-conflicts`, `$workflow:wrap-up`, `$workflow:recover-terminal-chats`,
+`$workflow:provision-sprites`, and `$workflow:use-sprites`.
 Codex requires the qualified plugin name; bare skill names are not resolver aliases.
 
 ## The Flow

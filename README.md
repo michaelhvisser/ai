@@ -187,6 +187,7 @@ Language-agnostic PR and review workflow skills. No toolchain assumptions — it
 - **`/workflow:codex-ship`** — triage-gated Codex↔fix loop: judge every Codex connector finding (real vs. slop) with a second-opinion cross-check, fix only the confirmed-real set, and loop until Codex runs out of genuine value
 - **`/workflow:commit`**, **`/workflow:create-pr`** — conventional commits and template-driven PRs
 - **`/workflow:create-worktree`**, **`/workflow:remove-worktree`**, **`/workflow:prune-worktree`** — git worktree lifecycle for isolated issue work
+- **`/workflow:provision-sprites`**, **`/workflow:use-sprites`** — provision 16-vCPU Fly Sprites 2.0 pools and offload heavy tests, lint, builds, or full parallel CI with zero local load
 - **`/workflow:wrap-up`** — audit a chat for unresolved issues, local/git cleanup, and live remote state before closing, then emit a deterministic `WRAP_UP_STATUS: CLOSED` stamp
 - **`/workflow:recover-terminal-chats`** — terminal picker to scan and reopen recent unclosed Codex, Claude Code, and Antigravity (`agy`) chats in Ghostty tabs after a crash
 
