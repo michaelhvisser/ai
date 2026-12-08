@@ -38,7 +38,7 @@ Add the marketplace, then install the plugin:
 | `/workflow:prune-worktree` | Batch cleanup of all completed issue and PR-review worktrees |
 | `/workflow:wrap-up` | Audit a chat for unresolved issues, local/git cleanup, and live remote state before closing, then emit a deterministic `WRAP_UP_STATUS: CLOSED` stamp once complete |
 | `/workflow:recover-terminal-chats` | Open a terminal picker for recent unclosed Codex, Claude Code, and Antigravity (`agy`) sessions after a crash and reopen selected chats in Ghostty tabs |
-| `/workflow:provision-sprites` | Provision and bootstrap a 16-vCPU / 16-GiB Fly Sprites 2.0 pool with pinned toolchains, PostgreSQL 17, authenticated `gh` access, and warm checkpoints |
+| `/workflow:provision-sprites` | Provision and bootstrap a Fly Sprites 2.0 pool (up to 16 vCPU / 16 GiB where org-enabled) with pinned toolchains, optional PostgreSQL 17, authenticated git access, and warm checkpoints |
 | `/workflow:use-sprites` | Run tests, linters, builds, database suites, or multi-Sprite CI fan-out on Fly Sprites 2.0 with zero local CPU/RAM load |
 
 `commit`, `create-pr`, `worktree`, `pr-details`, `issue-details`, `split-issue`, `visual-review`,

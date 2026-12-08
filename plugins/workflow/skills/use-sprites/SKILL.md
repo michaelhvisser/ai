@@ -1,12 +1,12 @@
 ---
 name: use-sprites
-description: "Run tests, linters, builds, database suites, or multi-Sprite CI validation on Fly Sprites 2.0 with zero local CPU or RAM load. Use when offloading test, lint, build, or CI checks to remote Sprites. SKIP when creating or bootstrapping new Sprites — use provision-sprites instead."
-argument-hint: "[--org <fly-org>] [--sprite <name>] [--preset <name>] [-- <command>]"
+description: "Run tests, linters, builds, or CI validation on provisioned Fly Sprites 2.0 VMs with zero local CPU or RAM load. Use when offloading heavy verification or multi-Sprite CI fan-out to remote Sprites. SKIP when creating or bootstrapping new Sprites — use provision-sprites instead."
+argument-hint: "[--org <fly-org>] [--sprite <name>] [-- <command>]"
 ---
 
 # Use Sprites
 
-Execute tests, linters, builds, database suites, and full parallel CI fan-out against a provisioned Fly Sprites 2.0 pool while keeping local developer CPU and RAM idle.
+Execute tests, linters, builds, and parallel CI fan-out against a provisioned Fly Sprites 2.0 pool while keeping local developer CPU and RAM idle.
 
 Before requesting decisions, read
 `${CLAUDE_PLUGIN_ROOT}/lib/driver-interaction.md` and follow its
@@ -18,71 +18,43 @@ mode or publishing external commit statuses.
 ## Usage
 
 ```
-$workflow:use-sprites [--org <fly-org>] [--sprite <name>] [--preset <name>] [-- <command>]
+$workflow:use-sprites [--org <fly-org>] [--sprite <name>] [-- <command>]
 ```
 
 ## Steps
 
 ### Step 1: Detect Repository Sprite Runners
 
-Check whether the repository provides native Sprite runner scripts before constructing raw `fly sprites exec` commands:
+Inspect the repository's tooling directories (for example `tools/ci/`, `scripts/`, or `Makefile` targets) to see if the repo already defines bespoke remote Sprite runner or fan-out scripts:
 
 ```bash
-ls -1 tools/ci/sprite-run.sh tools/ci/release-validate-sprites.sh 2>/dev/null || echo "NO_REPO_RUNNER"
+ls -1 tools/ci/*sprite* scripts/*sprite* 2>/dev/null || echo "NO_REPO_RUNNER"
 ```
 
-Resolve this via a **driver-resolvable gate**:
-- If `tools/ci/sprite-run.sh` / `tools/ci/release-validate-sprites.sh` exist, use them directly (Step 2A).
+Resolve via a **driver-resolvable gate**:
+- If the repository ships its own Sprite runner/fan-out scripts, inspect their flags/help text first and invoke those native scripts directly (Step 2A).
 - Otherwise, use the portable `fly sprites exec` flow (Step 2B).
 
 ### Step 2A: Repository-Native Runners
 
-#### Ad-Hoc Run on Current Local Branch (Unpushed Commits + Uncommitted Edits)
-
-Syncs commits from `merge-base(origin/dev, HEAD)`, tracked diff patch, and untracked non-ignored files to an isolated checkout on the target Sprite and streams live output:
-
-```bash
-# Run command inside a repo subdirectory against native disposable Postgres 17
-tools/ci/sprite-run.sh --pg --dir apps/api -- go test -count=1 ./domain/test
-
-# Run with PgBouncer transaction pooling enabled
-tools/ci/sprite-run.sh --pgbouncer --dir apps/api -- go test -tags="integration apitest" -run '<test-regex>' <pkg>
-
-# Run with -race (uses isolated go-build-race cache)
-tools/ci/sprite-run.sh --pg --race --dir apps/api -- go test -race -count=1 <pkg>
-
-# Use built-in warm-affinity presets
-tools/ci/sprite-run.sh --preset lint
-tools/ci/sprite-run.sh --preset frontend
-tools/ci/sprite-run.sh --preset docs
-tools/ci/sprite-run.sh --preset fast
-```
-
-#### Full Multi-Sprite Parallel CI Fan-Out
-
-Fans out all CI shards across the Sprite pool, verifies every Sprite leaves a clean `git status --porcelain`, prints per-shard and total wall-clock times, and only publishes a commit status when 100% of shards run and pass without `--no-status`:
-
-```bash
-# Safe branch/PR verification (never publishes commit status)
-tools/ci/release-validate-sprites.sh HEAD --no-status
-
-# Target specific shards while iterating
-tools/ci/release-validate-sprites.sh HEAD --shards 3,8 --no-status
-
-# Validate default branch and publish commit status on 100% pass
-tools/ci/release-validate-sprites.sh origin/dev
-```
+When a repo ships its own runner scripts, read their `--help` or source to use the exact supported flags (`--sprite`, `--dir`, shard filters, `--no-status`, etc.) for:
+- **Ad-hoc branch checks**: syncing local unpushed commits + modified/untracked files to an isolated checkout on a Sprite without pushing a branch.
+- **Full multi-Sprite CI fan-out**: running all CI shards concurrently across the pool, verifying clean `git status --porcelain` on every Sprite, printing per-shard timings, and publishing external commit status ONLY on 100% pass of all shards (never on `--no-status` or partial runs).
 
 ### Step 2B: Portable `fly sprites exec` Flow (Any Repository)
 
-When working in a repository without dedicated wrapper scripts, invoke `fly sprites exec` directly with `--no-stdin --no-port-forward` (never share local forwarded ports across parallel Sprites) and prepend `mise` shims ahead of `/.sprite/bin`:
+#### Pushed Commit (`TARGET_SHA`)
+
+Use `--stdin` with a single-quoted `<<'REMOTE'` heredoc when streaming a shell script over stdin (`--no-stdin` discards piped input; reserve `--no-stdin` for positional `-- <command>` calls so dropped connections can reattach). Pass local variables explicitly via `env`, always keep `--no-port-forward` so parallel Sprites never collide on localhost ports, prepend `mise` shims ahead of `/.sprite/bin`, and isolate each invocation with `mktemp -d`:
 
 ```bash
 FLY_BIN="${FLY_BIN:-$HOME/.fly/bin/fly}"
 command -v "$FLY_BIN" >/dev/null || FLY_BIN="fly"
-TARGET_SHA=$(git rev-parse HEAD)
+: "${FLY_ORG:?set FLY_ORG}" "${SPRITE_NAME:?set SPRITE_NAME}" "${REMOTE_CMD:?set REMOTE_CMD}"
+TARGET_SHA="${TARGET_SHA:-$(git rev-parse HEAD)}"
 
-"$FLY_BIN" sprites exec -o "<fly-org>" -s "<sprite-name>" --no-stdin --no-port-forward -- bash -s <<REMOTE
+"$FLY_BIN" sprites exec -o "$FLY_ORG" -s "$SPRITE_NAME" --stdin --no-port-forward -- \
+  env TARGET_SHA="$TARGET_SHA" REMOTE_CMD="$REMOTE_CMD" bash -s <<'REMOTE'
 set -Eeuo pipefail
 export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/.cache/sprites-ci/bin:$PATH"
 export GOPATH="$HOME/.cache/sprites-ci/gopath"
@@ -91,21 +63,29 @@ export GOCACHE="$HOME/.cache/sprites-ci/go-build"
 export GOLANGCI_LINT_CACHE="$HOME/.cache/sprites-ci/golangci-lint"
 umask 0022
 
-git --git-dir="$HOME/.cache/sprites-ci/repo.git" fetch --no-tags --prune origin "${TARGET_SHA}"
-mkdir -p /tmp/work && rm -rf /tmp/work/repo
-git clone --shared --no-checkout "$HOME/.cache/sprites-ci/repo.git" /tmp/work/repo >/dev/null
-cd /tmp/work/repo
-git checkout --detach --force "${TARGET_SHA}" >/dev/null
-<command>
+git --git-dir="$HOME/.cache/sprites-ci/repo.git" fetch --no-tags --prune origin "$TARGET_SHA"
+mkdir -p /tmp/work
+WORKDIR=$(mktemp -d /tmp/work/run-XXXXXX)
+trap 'rm -rf "$WORKDIR"' EXIT
+git clone --shared --no-checkout "$HOME/.cache/sprites-ci/repo.git" "$WORKDIR/repo" >/dev/null
+cd "$WORKDIR/repo"
+git checkout --detach --force "$TARGET_SHA" >/dev/null
+bash -Eeuo pipefail -c "$REMOTE_CMD"
 REMOTE
 ```
 
-To test unpushed local changes in portable mode, create a `git bundle` from `origin/<default-branch>..HEAD` plus `git diff --binary HEAD`, upload the archive via `--file <local-tar>:/tmp/sync.tar.gz`, apply inside `/tmp/work/adhoc`, and clean `/tmp/sync.tar.gz` with `sudo rm -f`.
+#### Local Unpushed Commits and Uncommitted Changes
+
+When `HEAD` has unpushed commits or modified/untracked files, sync deltas cleanly without pushing to origin:
+1. Resolve `DEFAULT_BRANCH=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)` and `BASE=$(git merge-base "$DEFAULT_BRANCH" HEAD)`.
+2. Only create a `git bundle` (`git bundle create ... "$BASE..HEAD"`) when `git rev-list --count "$BASE..HEAD" > 0` (`git bundle` fails with exit 128 on an empty range).
+3. Package modified tracked files (`git diff --name-only HEAD`) plus untracked non-ignored files (`git ls-files --others --exclude-standard`) using `COPYFILE_DISABLE=1 tar -czf sync.tar.gz -T -` (omitting macOS AppleDouble `._*` sidecars) and clean deleted tracked files separately (`git diff --name-only --diff-filter=D HEAD`).
+4. Upload with `--file <local-bundle-or-tar>:/tmp/sync...`, extract tarballs with `--warning=no-unknown-keyword`, remove root-owned uploaded `/tmp/sync*` files with `sudo rm -f` (`--file` creates `root:root` files), and run inside an isolated `mktemp -d` checkout.
 
 ## Operational Rules
 
-- **Respect the 16 GiB Sprite RAM cap**: heavy Go builds (e.g., `golangci-lint` analyzing large SDKs such as `openai-go`) can spawn multiple ~2.5 GiB compiler processes alongside the linter heap. Prebuild packages first and bound concurrency (`go build -p 6 ./... && GOMAXPROCS=6 GOFLAGS="-p=2" GOGC=100 GOMEMLIMIT=7GiB golangci-lint run --concurrency=4 ./...`).
-- **Keep build caches separated**: use distinct `GOCACHE` directories for default (`go-build`), `CGO_ENABLED=0` (`go-build-cgo0`), and `-race` (`go-build-race`).
+- **Respect the Sprite RAM cap (8–16 GiB)**: heavy builds or linters can spawn multiple ~2.5 GiB compiler processes simultaneously. Keep `-p=2` or `-p=3` concurrency bounds during cold compilation (`GOMEMLIMIT` is only a soft Go GC target for a single process and does not bound child compilers or Node workers), prebuild packages cleanly, and cap Node heap sizes (`NODE_OPTIONS="--max-old-space-size=4096"`).
+- **Keep build caches separated**: use distinct `GOCACHE` directories for default (`go-build`), `CGO_ENABLED=0` (`go-build-cgo0`), and `-race` (`go-build-race`), and set `-trimpath` so `/tmp/work/run-*` workdirs share cache entries.
 - **Verify clean worktrees**: check `git status --porcelain` is empty after validation runs on detached checkouts so generated files never pass silently.
 - **Protect secrets and data**: never echo API tokens, database connection strings, or PII/tenant data in Sprite logs or summaries.
 - **Fail closed on status publication**: never publish a green commit status when running a subset of shards, testing uncommitted local diffs, or after any non-zero exit code.
