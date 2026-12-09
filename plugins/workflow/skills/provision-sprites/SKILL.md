@@ -52,9 +52,9 @@ Resolve these inputs through the **missing-intent gate** before proceeding:
 
 Inspect the target repository (`package.json`, `go.mod`, `.tool-versions`, `Makefile`, CI workflows) to determine exact runtime versions (`GO_VERSION`, `NODE_VERSION`, `INSTALL_PG17=1|0`) and check whether the repo already provides its own verified bootstrap script. If it does, prefer that script; otherwise execute Steps 2–4 below.
 
-### Step 2: Create the Sprite Pool via the Sprites REST API
+### Step 2: Create the Sprite Pool
 
-`fly sprites create` has no CPU or RAM flags, so allocate capacity through `fly sprites api` (trailing flags pass straight to `curl`) and fail explicitly on any non-2xx HTTP status or invalid count:
+Create each VM cleanly with first-party CPU, RAM, label, and non-interactive flags (`--skip-console`), failing fast on any invalid count or creation error:
 
 ```bash
 FLY_BIN="${FLY_BIN:-$HOME/.fly/bin/fly}"
@@ -72,21 +72,13 @@ done
 i=1
 while [ "$i" -le "$POOL_COUNT" ]; do
   SPRITE_NAME="${SPRITE_PREFIX}${i}"
-  SPRITE_PAYLOAD=$(printf '{"name":"%s","labels":["role:sprites-ci"],"config":{"max_cpus":%s,"max_ram_gb":%s}}' \
-    "$SPRITE_NAME" "$MAX_CPUS" "$MAX_RAM_GB")
-  API_OUT=$("$FLY_BIN" sprites api -o "$FLY_ORG" /v1/sprites -sS -w '\n%{http_code}' -X POST \
-    -H "Content-Type: application/json" -d "$SPRITE_PAYLOAD") || {
+  "$FLY_BIN" sprites create "$SPRITE_NAME" -o "$FLY_ORG" \
+    --max-cpus "$MAX_CPUS" --max-ram-gb "$MAX_RAM_GB" \
+    --label role:sprites-ci --skip-console || {
       echo "FAILED creating $SPRITE_NAME" >&2
       exit 1
     }
-  HTTP_CODE=$(printf '%s\n' "$API_OUT" | tail -n 1)
-  case "$HTTP_CODE" in
-    2??) printf 'Created %s (HTTP %s)\n' "$SPRITE_NAME" "$HTTP_CODE" ;;
-    *)
-      printf 'FAILED creating %s (HTTP %s):\n%s\n' "$SPRITE_NAME" "$HTTP_CODE" "$API_OUT" >&2
-      exit 1
-      ;;
-  esac
+  printf 'Created %s\n' "$SPRITE_NAME"
   i=$((i + 1))
 done
 ```
@@ -110,12 +102,12 @@ INSTALL_PG17="${INSTALL_PG17:-0}"
 GO_VERSION="${GO_VERSION:-}"
 NODE_VERSION="${NODE_VERSION:-}"
 
-REPO_URL=$(git remote get-url origin)
+REPO_URL="${REPO_URL:-$(git remote get-url origin)}"
 case "$REPO_URL" in
   git@github.com:*) REPO_URL="https://github.com/${REPO_URL#git@github.com:}" ;;
   ssh://git@github.com:22/*) REPO_URL="https://github.com/${REPO_URL#ssh://git@github.com:22/}" ;;
   ssh://git@github.com/*) REPO_URL="https://github.com/${REPO_URL#ssh://git@github.com/}" ;;
-  https://*) ;;
+  https://*) REPO_URL=$(printf '%s' "$REPO_URL" | sed -E 's#^(https://)[^/@]+@#\1#') ;;
   *)
     echo "Convert origin remote ($REPO_URL) to HTTPS or set REPO_URL explicitly before bootstrapping." >&2
     exit 1

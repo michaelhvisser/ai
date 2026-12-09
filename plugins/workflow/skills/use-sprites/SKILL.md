@@ -71,7 +71,7 @@ trap 'rm -rf "$WORKDIR"' EXIT
 git clone --shared --no-checkout "$HOME/.cache/sprites-ci/repo.git" "$WORKDIR/repo" >/dev/null
 cd "$WORKDIR/repo"
 git checkout --detach --force "$TARGET_SHA" >/dev/null
-bash -Eeuo pipefail -c "$REMOTE_CMD"
+bash -Eeuo pipefail -c "$REMOTE_CMD" </dev/null
 dirty="$(git status --porcelain)"
 if [ -n "$dirty" ]; then
   echo "ERROR: Sprite working tree mutated during validation:" >&2
